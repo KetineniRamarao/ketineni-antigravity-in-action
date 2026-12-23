@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 130" width="1200" height="130" role="img" aria-label="Footer wave divider">
+  <defs>
+    <linearGradient id="waveBack" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#312e81"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="waveMid" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0284c7" stop-opacity="0.7"/>
+      <stop offset="50%" stop-color="#9333ea" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#ec4899" stop-opacity="0.7"/>
+    </linearGradient>
+    <linearGradient id="waveFront" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#050816"/>
+      <stop offset="50%" stop-color="#0b1230"/>
+      <stop offset="100%" stop-color="#050816"/>
+    </linearGradient>
+    <linearGradient id="glowLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0"/>
+      <stop offset="28%" stop-color="#22d3ee" stop-opacity="0.9"/>
+      <stop offset="50%" stop-color="#c084fc" stop-opacity="1"/>
+      <stop offset="72%" stop-color="#fbbf24" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="softGlow" x="-20%" y="-40%" width="140%" height="180%">
+      <feGaussianBlur stdDeviation="3.5" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <style>
+      .drift-a { animation: driftA 9s ease-in-out infinite; }
+      .drift-b { animation: driftB 7s ease-in-out infinite; }
+      .sparkle { animation: spk 3s ease-in-out infinite; }
+      @keyframes driftA {
+        0%, 100% { transform: translateX(0px); }
+        50% { transform: translateX(-18px); }
+      }
+      @keyframes driftB {
+        0%, 100% { transform: translateX(0px); }
+        50% { transform: translateX(18px); }
+      }
+      @keyframes spk {
+        0%, 100% { opacity: 0.35; }
+        50% { opacity: 1; }
+      }
+    </style>
+  </defs>
+
+  <!-- Subtle Glow Horizon Bar -->
+  <rect x="80" y="18" width="1040" height="2" rx="1" fill="url(#glowLine)" filter="url(#softGlow)"/>
+
+  <!-- Layered Waves -->
+  <path class="drift-a" d="M-40,68 C180,26 420,96 660,52 C880,14 1080,82 1260,44 L1260,130 L-40,130 Z" fill="url(#waveBack)" opacity="0.72"/>
+  <path class="drift-b" d="M-40,78 C220,104 420,38 640,74 C860,108 1060,34 1260,68 L1260,130 L-40,130 Z" fill="url(#waveMid)" opacity="0.45"/>
+  <path d="M0,90 C240,62 460,112 720,78 C960,48 1100,98 1200,76 L1200,130 L0,130 Z" fill="url(#waveFront)"/>
+
+  <!-- Tiny Floating Cosmic Motes -->
+  <g fill="#67e8f9" filter="url(#softGlow)">
+    <circle cx="220" cy="46" r="2.2" class="sparkle"/>
+    <circle cx="480" cy="34" r="1.8" fill="#c084fc" class="sparkle"/>
+    <circle cx="740" cy="42" r="2.4" fill="#fde047" class="sparkle"/>
+    <circle cx="980" cy="32" r="1.8" fill="#f472b6" class="sparkle"/>
+  </g>
+
+  <!-- Footer Tagline -->
+  <text x="600" y="110" text-anchor="middle" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13" font-weight="600" letter-spacing="2.2" fill="#cbd5e1" opacity="0.92">
+    BUILT WITH THREE.JS · TYPESCRIPT · VITE · PURE WEB AUDIO
+  </text>
+</svg>
