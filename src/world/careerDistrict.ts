@@ -5,11 +5,17 @@ import {
   type ExperienceItem,
   type NearbyJobPrompt,
   type ProfileData,
+  type TimeOfDay,
 } from '../types/world';
-import { createRadialGlowTexture, disposeObject3D } from './materials';
+import {
+  createRadialGlowTexture,
+  disposeObject3D,
+  getWorldTonePalette,
+} from './materials';
 
 export interface CareerDistrictAPI {
   group: THREE.Group;
+  setTimeOfDay(time: TimeOfDay): void;
   update(elapsed: number, dt: number, playerPos: THREE.Vector3): void;
   highlightJob(jobIndex: number | null): void;
   isWalkable(x: number, z: number): boolean;
@@ -59,6 +65,7 @@ interface PavilionRuntime {
   sculpturePivot: THREE.Group;
   baseGlowRing: THREE.Mesh;
   hoverPlate: THREE.Mesh;
+  decalMat: THREE.MeshBasicMaterial;
   haloRing: THREE.Mesh;
   labelSprite: THREE.Sprite;
   labelBaseY: number;
@@ -92,40 +99,99 @@ function getShortPeriod(period: string): string {
   return main;
 }
 
-function createPromenadeDeckTexture(): THREE.CanvasTexture {
+function createPromenadeDeckTexture(theme: TimeOfDay = 'day'): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#13263b';
-    ctx.fillRect(0, 0, 512, 256);
+    if (theme === 'day') {
+      // Bright sunlit architectural limestone/concrete promenade deck
+      ctx.fillStyle = '#e7ecf2';
+      ctx.fillRect(0, 0, 512, 256);
 
-    const grad = ctx.createRadialGradient(256, 128, 20, 256, 128, 260);
-    grad.addColorStop(0, 'rgba(56, 189, 248, 0.24)');
-    grad.addColorStop(0.55, 'rgba(129, 140, 248, 0.14)');
-    grad.addColorStop(1, 'rgba(10, 22, 38, 0.0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 256);
+      const grad = ctx.createRadialGradient(256, 128, 18, 256, 128, 270);
+      grad.addColorStop(0, 'rgba(255, 252, 240, 0.72)');
+      grad.addColorStop(0.55, 'rgba(214, 232, 248, 0.42)');
+      grad.addColorStop(1, 'rgba(196, 212, 228, 0.25)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
 
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.16)';
-    ctx.lineWidth = 1.5;
-    for (let x = 0; x <= 512; x += 32) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, 256);
-      ctx.stroke();
+      ctx.strokeStyle = 'rgba(100, 128, 158, 0.22)';
+      ctx.lineWidth = 1.5;
+      for (let x = 0; x <= 512; x += 32) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 256);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= 256; y += 32) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(512, y);
+        ctx.stroke();
+      }
+
+      // Warm sunlit sandstone center aisle highlight
+      ctx.fillStyle = 'rgba(245, 198, 92, 0.18)';
+      ctx.fillRect(0, 108, 512, 40);
+    } else if (theme === 'dusk') {
+      ctx.fillStyle = '#22324c';
+      ctx.fillRect(0, 0, 512, 256);
+
+      const grad = ctx.createRadialGradient(256, 128, 20, 256, 128, 260);
+      grad.addColorStop(0, 'rgba(244, 154, 182, 0.22)');
+      grad.addColorStop(0.55, 'rgba(129, 140, 248, 0.16)');
+      grad.addColorStop(1, 'rgba(22, 28, 48, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
+
+      ctx.strokeStyle = 'rgba(196, 214, 255, 0.16)';
+      ctx.lineWidth = 1.5;
+      for (let x = 0; x <= 512; x += 32) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 256);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= 256; y += 32) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(512, y);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = 'rgba(255, 209, 102, 0.08)';
+      ctx.fillRect(0, 108, 512, 40);
+    } else {
+      ctx.fillStyle = '#13263b';
+      ctx.fillRect(0, 0, 512, 256);
+
+      const grad = ctx.createRadialGradient(256, 128, 20, 256, 128, 260);
+      grad.addColorStop(0, 'rgba(56, 189, 248, 0.24)');
+      grad.addColorStop(0.55, 'rgba(129, 140, 248, 0.14)');
+      grad.addColorStop(1, 'rgba(10, 22, 38, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
+
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.16)';
+      ctx.lineWidth = 1.5;
+      for (let x = 0; x <= 512; x += 32) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 256);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= 256; y += 32) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(512, y);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = 'rgba(255, 209, 102, 0.06)';
+      ctx.fillRect(0, 108, 512, 40);
     }
-    for (let y = 0; y <= 256; y += 32) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(512, y);
-      ctx.stroke();
-    }
-
-    // Subtle sweeping aisle highlight
-    ctx.fillStyle = 'rgba(255, 209, 102, 0.06)';
-    ctx.fillRect(0, 108, 512, 40);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.ClampToEdgeWrapping;
@@ -1026,51 +1092,61 @@ export function createCareerDistrict(
     .filter((exp) => !exp.role.startsWith('Education ·'))
     .slice(0, 14);
 
+  // Default initial visuals to bright sunlit Day (zero dark flash on startup!)
+  const initialTone = getWorldTonePalette('day');
+  let activeTime: TimeOfDay = 'day';
+
   const glowMat = new THREE.MeshStandardMaterial({
     color: 0x38bdf8,
     emissive: 0x0ea5e9,
-    emissiveIntensity: 1.35,
-    roughness: 0.2,
+    emissiveIntensity: 1.35 * initialTone.glowEmissiveScale,
+    roughness: 0.24,
   });
   const goldGlowMat = new THREE.MeshStandardMaterial({
-    color: 0xffd166,
+    color: 0xf5c542,
     emissive: 0xf59e0b,
-    emissiveIntensity: 1.2,
-    roughness: 0.2,
+    emissiveIntensity: 1.2 * initialTone.glowEmissiveScale,
+    roughness: 0.24,
   });
   const railPostMat = new THREE.MeshStandardMaterial({
-    color: 0x334155,
-    roughness: 0.4,
-    metalness: 0.72,
+    color: initialTone.curbPost,
+    roughness: 0.56,
+    metalness: 0.2,
   });
   const railGlassMat = new THREE.MeshStandardMaterial({
     color: 0x7dd3fc,
     transparent: true,
-    opacity: 0.18,
+    opacity: 0.28,
     roughness: 0.1,
-    metalness: 0.2,
+    metalness: 0.15,
     side: THREE.DoubleSide,
   });
 
-  // ---- 1. Glowing Skybridge connecting Main Island to Career Promenade ----
+  // ---- 1. Sunlit Skybridge connecting Main Island to Career Promenade ----
   const bridgeLen = bridgeMaxZ - bridgeMinZ;
   const bridgeCenterZ = (bridgeMinZ + bridgeMaxZ) * 0.5;
+  const bridgeDeckMat = new THREE.MeshStandardMaterial({
+    color: initialTone.promenadeBridge,
+    roughness: 0.64,
+    metalness: 0.12,
+  });
   const bridgeDeck = new THREE.Mesh(
     new THREE.BoxGeometry(bridgeHW * 2, 0.9, bridgeLen + 1.2),
-    new THREE.MeshStandardMaterial({
-      color: 0x1a2e46,
-      roughness: 0.42,
-      metalness: 0.48,
-    }),
+    bridgeDeckMat,
   );
   bridgeDeck.position.set(0, -0.42, bridgeCenterZ);
   bridgeDeck.receiveShadow = true;
   group.add(bridgeDeck);
 
   // Bridge underside keel + antigravity strip
+  const bridgeKeelMat = new THREE.MeshStandardMaterial({
+    color: initialTone.promenadeKeel,
+    roughness: 0.85,
+    metalness: 0.1,
+  });
   const bridgeKeel = new THREE.Mesh(
     new THREE.BoxGeometry(bridgeHW * 1.4, 0.85, bridgeLen - 0.5),
-    new THREE.MeshStandardMaterial({ color: 0x0f1c2e, roughness: 0.7, metalness: 0.5 }),
+    bridgeKeelMat,
   );
   bridgeKeel.position.set(0, -1.25, bridgeCenterZ);
   group.add(bridgeKeel);
@@ -1141,7 +1217,12 @@ export function createCareerDistrict(
 
   // ---- 3. Main Floating Promenade Deck (Rounded Sky-Platform) ----
   const cornerRadius = 5.0;
-  const deckTex = createPromenadeDeckTexture();
+  // Pre-synthesize all 3 deck textures once so switching Day/Dusk/Night never leaks or reallocates
+  const deckTextures: Record<TimeOfDay, THREE.CanvasTexture> = {
+    day: createPromenadeDeckTexture('day'),
+    dusk: createPromenadeDeckTexture('dusk'),
+    night: createPromenadeDeckTexture('night'),
+  };
   const deckShape = createRoundedRectShape(halfW, halfD, cornerRadius);
   const deckGeo = new THREE.ExtrudeGeometry(deckShape, {
     depth: 2.2,
@@ -1162,14 +1243,12 @@ export function createCareerDistrict(
   }
   uvAttr.needsUpdate = true;
 
-  const deckMesh = new THREE.Mesh(
-    deckGeo,
-    new THREE.MeshStandardMaterial({
-      map: deckTex,
-      roughness: 0.56,
-      metalness: 0.25,
-    }),
-  );
+  const deckMat = new THREE.MeshStandardMaterial({
+    map: deckTextures.day,
+    roughness: 0.68,
+    metalness: 0.08,
+  });
+  const deckMesh = new THREE.Mesh(deckGeo, deckMat);
   // Align flat top face (y = +0.4 local due to bevelThickness) flush with world y = -0.02
   deckMesh.position.set(0, -0.42, deckZ);
   deckMesh.receiveShadow = true;
@@ -1177,9 +1256,9 @@ export function createCareerDistrict(
 
   // Tapered underside rocky/sci-fi hull keels
   const hullMat = new THREE.MeshStandardMaterial({
-    color: 0x152236,
-    roughness: 0.85,
-    metalness: 0.2,
+    color: initialTone.undersideRock,
+    roughness: 0.88,
+    metalness: 0.08,
     flatShading: true,
   });
   for (const hx of [-18, 0, 18]) {
@@ -1220,14 +1299,15 @@ export function createCareerDistrict(
   }
 
   // Subtle inlaid crescent walkway strip linking the whole gallery
+  const centerRibbonMat = new THREE.MeshStandardMaterial({
+    color: initialTone.promenadeRibbon,
+    emissive: initialTone.promenadeRibbonEmissive,
+    emissiveIntensity: 0.14,
+    roughness: 0.55,
+  });
   const centerRibbon = new THREE.Mesh(
     new THREE.BoxGeometry(halfW * 1.72, 0.06, 2.2),
-    new THREE.MeshStandardMaterial({
-      color: 0x0f2b46,
-      emissive: 0x0284c7,
-      emissiveIntensity: 0.35,
-      roughness: 0.4,
-    }),
+    centerRibbonMat,
   );
   centerRibbon.position.set(0, 0.02, deckZ);
   group.add(centerRibbon);
@@ -1288,9 +1368,19 @@ export function createCareerDistrict(
   group.add(sydneyPlate);
 
   // ---- 4. Ambient Promenade Light ----
-  const promLight = new THREE.PointLight(0x38bdf8, 45, 58, 1.3);
+  const promLight = new THREE.PointLight(0x38bdf8, 45 * initialTone.pointLightScale, 58, 1.3);
   promLight.position.set(0, 12, deckZ);
   group.add(promLight);
+
+  // Shared plinth material so Day/Dusk/Night updates all 14 job pedestals in one step
+  const sharedPlinthMat = new THREE.MeshStandardMaterial({
+    color: initialTone.promenadePlinth,
+    roughness: 0.52,
+    metalness: 0.16,
+  });
+  const pillarSideMats: THREE.MeshStandardMaterial[] = [];
+  const pillarFaceMats: THREE.MeshStandardMaterial[] = [];
+  const hoverPlateMats: THREE.MeshStandardMaterial[] = [];
 
   // ---- 5. Build All 14 Unique Job Pavilions ----
   const pavilions: PavilionRuntime[] = [];
@@ -1335,18 +1425,16 @@ export function createCareerDistrict(
     pGroup.position.copy(pos);
     group.add(pGroup);
 
-    // Base glow decal on deck
-    const decal = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.1, 5.1),
-      new THREE.MeshBasicMaterial({
-        map: glowTex,
-        color: colorObj,
-        transparent: true,
-        opacity: 0.42,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    );
+    // Base glow decal on deck (softer in bright Day to avoid white additive glare)
+    const decalMat = new THREE.MeshBasicMaterial({
+      map: glowTex,
+      color: colorObj,
+      transparent: true,
+      opacity: 0.42 * initialTone.haloOpacityScale,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const decal = new THREE.Mesh(new THREE.PlaneGeometry(5.1, 5.1), decalMat);
     decal.rotation.x = -Math.PI / 2;
     decal.position.y = 0.05;
     pGroup.add(decal);
@@ -1357,8 +1445,8 @@ export function createCareerDistrict(
       new THREE.MeshStandardMaterial({
         color: colorObj,
         emissive: colorObj,
-        emissiveIntensity: 1.0,
-        roughness: 0.2,
+        emissiveIntensity: initialTone.glowEmissiveScale,
+        roughness: 0.24,
       }),
     );
     baseGlowRing.rotation.x = Math.PI / 2;
@@ -1368,11 +1456,7 @@ export function createCareerDistrict(
     // Sleek octagonal plinth base
     const plinth = new THREE.Mesh(
       new THREE.CylinderGeometry(1.55, 1.85, 0.72, 8),
-      new THREE.MeshStandardMaterial({
-        color: 0x1e2e45,
-        roughness: 0.34,
-        metalness: 0.62,
-      }),
+      sharedPlinthMat,
     );
     plinth.position.y = 0.36;
     plinth.castShadow = true;
@@ -1380,15 +1464,17 @@ export function createCareerDistrict(
     pGroup.add(plinth);
 
     // Floating glowing hover disc above plinth where sculpture levitates
+    const hoverPlateMat = new THREE.MeshStandardMaterial({
+      color: colorObj,
+      emissive: colorObj,
+      emissiveIntensity: 0.85 * initialTone.glowEmissiveScale,
+      roughness: 0.24,
+      metalness: 0.4,
+    });
+    hoverPlateMats.push(hoverPlateMat);
     const hoverPlate = new THREE.Mesh(
       new THREE.CylinderGeometry(1.22, 1.08, 0.16, 16),
-      new THREE.MeshStandardMaterial({
-        color: colorObj,
-        emissive: colorObj,
-        emissiveIntensity: 0.85,
-        roughness: 0.22,
-        metalness: 0.5,
-      }),
+      hoverPlateMat,
     );
     hoverPlate.position.y = 1.02;
     pGroup.add(hoverPlate);
@@ -1409,18 +1495,20 @@ export function createCareerDistrict(
     // Compact holographic Year / #XX Pillar beside plinth (angled slightly toward visitor)
     const pillarTex = createPillarLabelTexture(numLabel, shortPeriod, theme.color);
     const pillarSideMat = new THREE.MeshStandardMaterial({
-      color: 0x1e2e45,
+      color: initialTone.promenadePlinth,
       emissive: colorObj,
-      emissiveIntensity: 0.22,
-      roughness: 0.35,
-      metalness: 0.55,
+      emissiveIntensity: 0.22 * initialTone.glowEmissiveScale,
+      roughness: 0.42,
+      metalness: 0.22,
     });
     const pillarFaceMat = new THREE.MeshStandardMaterial({
       map: pillarTex,
       emissive: colorObj,
-      emissiveIntensity: 0.28,
-      roughness: 0.28,
+      emissiveIntensity: 0.28 * initialTone.glowEmissiveScale,
+      roughness: 0.3,
     });
+    pillarSideMats.push(pillarSideMat);
+    pillarFaceMats.push(pillarFaceMat);
     const pillar = new THREE.Mesh(
       new THREE.BoxGeometry(0.72, 1.25, 0.16),
       [pillarSideMat, pillarSideMat, pillarSideMat, pillarSideMat, pillarFaceMat, pillarFaceMat],
@@ -1469,6 +1557,7 @@ export function createCareerDistrict(
       sculpturePivot,
       baseGlowRing,
       hoverPlate,
+      decalMat,
       haloRing,
       labelSprite,
       labelBaseY,
@@ -1482,6 +1571,57 @@ export function createCareerDistrict(
 
   return {
     group,
+
+    setTimeOfDay(time: TimeOfDay): void {
+      activeTime = time;
+      const tone = getWorldTonePalette(time);
+      const isDay = time === 'day';
+
+      const nextDeckTex = deckTextures[time];
+      if (deckMat.map !== nextDeckTex) {
+        deckMat.map = nextDeckTex;
+        deckMat.needsUpdate = true;
+      }
+      deckMat.roughness = isDay ? 0.68 : 0.56;
+      deckMat.metalness = isDay ? 0.08 : 0.25;
+
+      bridgeDeckMat.color.set(tone.promenadeBridge);
+      bridgeDeckMat.roughness = isDay ? 0.64 : 0.42;
+      bridgeDeckMat.metalness = isDay ? 0.12 : 0.48;
+      bridgeKeelMat.color.set(tone.promenadeKeel);
+      hullMat.color.set(tone.undersideRock);
+
+      railPostMat.color.set(tone.curbPost);
+      railPostMat.roughness = isDay ? 0.56 : 0.4;
+      railPostMat.metalness = isDay ? 0.2 : 0.72;
+      railGlassMat.opacity = isDay ? 0.28 : 0.18;
+
+      centerRibbonMat.color.set(tone.promenadeRibbon);
+      centerRibbonMat.emissive.set(tone.promenadeRibbonEmissive);
+      centerRibbonMat.emissiveIntensity = isDay ? 0.14 : 0.35;
+
+      sharedPlinthMat.color.set(tone.promenadePlinth);
+      sharedPlinthMat.roughness = isDay ? 0.52 : 0.34;
+      sharedPlinthMat.metalness = isDay ? 0.16 : 0.62;
+
+      glowMat.emissiveIntensity = 1.35 * tone.glowEmissiveScale;
+      goldGlowMat.emissiveIntensity = 1.2 * tone.glowEmissiveScale;
+      promLight.intensity = 45 * tone.pointLightScale;
+
+      for (const m of hoverPlateMats) {
+        m.emissiveIntensity = 0.85 * tone.glowEmissiveScale;
+      }
+      for (const m of pillarSideMats) {
+        m.color.set(tone.promenadePlinth);
+        m.emissiveIntensity = 0.22 * tone.glowEmissiveScale;
+      }
+      for (const m of pillarFaceMats) {
+        m.emissiveIntensity = 0.28 * tone.glowEmissiveScale;
+      }
+      for (const p of pavilions) {
+        p.decalMat.opacity = 0.42 * tone.haloOpacityScale;
+      }
+    },
 
     update(elapsed: number, dt: number, playerPos: THREE.Vector3): void {
       // Animate bridge guidance chevrons moving north toward promenade
@@ -1516,7 +1656,8 @@ export function createCareerDistrict(
 
         p.baseGlowRing.scale.setScalar(1 + p.activeMix * 0.18 + Math.sin(elapsed * 3.5 + p.jobIndex) * 0.03 * p.activeMix);
         const ringMat = p.baseGlowRing.material as THREE.MeshStandardMaterial;
-        ringMat.emissiveIntensity = 0.85 + p.activeMix * 1.6;
+        const glowScale = getWorldTonePalette(activeTime).glowEmissiveScale;
+        ringMat.emissiveIntensity = (0.85 + p.activeMix * 1.6) * glowScale;
 
         p.labelSprite.position.y = p.labelBaseY + bob * 0.65 + p.activeMix * 0.3;
         const ls = 1 + p.activeMix * 0.12;
@@ -1629,6 +1770,9 @@ export function createCareerDistrict(
     },
 
     dispose(): void {
+      deckTextures.day.dispose();
+      deckTextures.dusk.dispose();
+      deckTextures.night.dispose();
       disposeObject3D(group);
       scene.remove(group);
     },

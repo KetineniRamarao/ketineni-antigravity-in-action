@@ -95,6 +95,18 @@ function timeLabel(time: TimeOfDay): string {
   return 'Night';
 }
 
+function timeShortLabel(time: TimeOfDay): string {
+  if (time === 'day') return 'Day';
+  if (time === 'dusk') return 'Dusk';
+  return 'Night';
+}
+
+function nextTimeOfDay(time: TimeOfDay): TimeOfDay {
+  if (time === 'day') return 'dusk';
+  if (time === 'dusk') return 'night';
+  return 'day';
+}
+
 function padJobIndex(idx: number): string {
   return `#${String(idx + 1).padStart(2, '0')}`;
 }
@@ -117,6 +129,7 @@ export function createUIOverlay(options: UIOverlayOptions): UIOverlayAPI {
   let muteBtnHud: HTMLButtonElement | null = null;
   let muteBtnTitle: HTMLButtonElement | null = null;
   let timeBtn: HTMLButtonElement | null = null;
+  let timeBtnTitle: HTMLButtonElement | null = null;
   let helpBtn: HTMLButtonElement | null = null;
   let helpPopover: HTMLDivElement | null = null;
   let badgesPopover: HTMLDivElement | null = null;
@@ -380,7 +393,7 @@ export function createUIOverlay(options: UIOverlayOptions): UIOverlayAPI {
           <div class="ag-badge-row-name">14-Job Career Promenade</div>
           <div class="ag-badge-row-sub">Dedicated floating district · #01–#14</div>
         </span>
-        <span style="font-size:0.74rem;color:#fbbf24;">Go →</span>
+        <span class="ag-badge-go is-cleared">Go →</span>
       </button>
     `;
 
@@ -397,7 +410,7 @@ export function createUIOverlay(options: UIOverlayOptions): UIOverlayAPI {
               <div class="ag-badge-row-name">${esc(b.name)} ${cleared ? '✓' : ''}</div>
               <div class="ag-badge-row-sub">${esc(b.badgeTitle)} · ${esc(best)}</div>
             </span>
-            <span style="font-size:0.74rem;color:${cleared ? '#fbbf24' : '#7dd3fc'};">Go →</span>
+            <span class="ag-badge-go ${cleared ? 'is-cleared' : ''}">Go →</span>
           </button>
         `;
       })
@@ -769,6 +782,10 @@ export function createUIOverlay(options: UIOverlayOptions): UIOverlayAPI {
     titleScreen.className = 'ag-title-screen';
     titleScreen.innerHTML = `
       <div class="ag-title-top-actions">
+        <button type="button" class="ag-btn ag-glass ag-toolbar-label-btn ag-time-btn" data-title-time data-time-mode="day" title="Atmosphere: Daylight — click to switch to Dusk" aria-label="Time of day: Day. Click to switch to Dusk.">
+          ${ICONS.day}
+          <span>Day</span>
+        </button>
         <button type="button" class="ag-icon-btn" data-title-mute title="Toggle Sound" aria-label="Toggle Sound">
           ${ICONS.soundOn}
         </button>
@@ -809,6 +826,9 @@ export function createUIOverlay(options: UIOverlayOptions): UIOverlayAPI {
     `;
 
     muteBtnTitle = titleScreen.querySelector<HTMLButtonElement>('[data-title-mute]');
+    timeBtnTitle = titleScreen.querySelector<HTMLButtonElement>('[data-title-time]');
+    timeBtnTitle?.addEventListener('pointerenter', () => sound.playHover());
+    timeBtnTitle?.addEventListener('click', () => callbacks.onCycleTimeOfDay());
     titleScreen.querySelector('[data-title-mute]')?.addEventListener('click', () => callbacks.onToggleMute());
     titleScreen.querySelector('[data-enter-world]')?.addEventListener('pointerenter', () => sound.playHover());
     titleScreen.querySelector('[data-enter-world]')?.addEventListener('click', () => callbacks.onEnterWorld());
@@ -862,8 +882,9 @@ export function createUIOverlay(options: UIOverlayOptions): UIOverlayAPI {
         ${ICONS.portfolio}
         <span>Portfolio</span>
       </button>
-      <button type="button" class="ag-icon-btn" data-hud-time title="Cycle Time of Day" aria-label="Cycle Time of Day">
+      <button type="button" class="ag-btn ag-glass ag-toolbar-label-btn ag-time-btn" data-hud-time data-time-mode="day" title="Atmosphere: Daylight — click to switch to Dusk" aria-label="Time of day: Day. Click to switch to Dusk.">
         ${ICONS.day}
+        <span>Day</span>
       </button>
       <button type="button" class="ag-icon-btn" data-hud-camera title="Reset Camera" aria-label="Reset Camera">
         ${ICONS.camera}
@@ -1347,9 +1368,16 @@ export function createUIOverlay(options: UIOverlayOptions): UIOverlayAPI {
         btn.title = state.muted ? 'Unmute Sound' : 'Mute Sound';
       }
 
-      if (timeBtn) {
-        timeBtn.innerHTML = timeIcon(state.timeOfDay);
-        timeBtn.title = `Atmosphere: ${timeLabel(state.timeOfDay)} (click to switch)`;
+      const nextTime = nextTimeOfDay(state.timeOfDay);
+      const shortTime = timeShortLabel(state.timeOfDay);
+      const timeTooltip = `Atmosphere: ${timeLabel(state.timeOfDay)} — click to switch to ${timeShortLabel(nextTime)}`;
+      const timeAria = `Time of day: ${shortTime}. Click to switch to ${timeShortLabel(nextTime)}.`;
+      for (const btn of [timeBtn, timeBtnTitle]) {
+        if (!btn) continue;
+        btn.innerHTML = `${timeIcon(state.timeOfDay)}<span>${shortTime}</span>`;
+        btn.dataset.timeMode = state.timeOfDay;
+        btn.title = timeTooltip;
+        btn.setAttribute('aria-label', timeAria);
       }
 
       let clearedCount = 0;

@@ -68,12 +68,51 @@ function safeHexColor(hex: string, fallback = '#38bdf8'): string {
 
 function getSkyPalette(time: TimeOfDay) {
   if (time === 'day') {
-    return { sky: '#38bdf8', fog: 0x7dd3fc, amb: 0xdbeafe, sun: 0xfff8e7, sunInt: 2.1 };
+    return {
+      sky: '#4ea8ff',
+      fog: 0xb8e3ff,
+      fogDensity: 0.0085,
+      amb: 0xe6f4ff,
+      groundAmb: 0x7ab882,
+      ambInt: 1.25,
+      sun: 0xfff9e6,
+      sunInt: 2.35,
+      exposure: 1.12,
+    };
   }
   if (time === 'night') {
-    return { sky: '#070b1a', fog: 0x0b1630, amb: 0x475569, sun: 0x93c5fd, sunInt: 1.35 };
+    return {
+      sky: '#070b1a',
+      fog: 0x0b1630,
+      fogDensity: 0.014,
+      amb: 0x475569,
+      groundAmb: 0x0f172a,
+      ambInt: 1.05,
+      sun: 0x93c5fd,
+      sunInt: 1.35,
+      exposure: 1.04,
+    };
   }
-  return { sky: '#1e1b4b', fog: 0x3b2458, amb: 0xc084fc, sun: 0xffb570, sunInt: 1.75 };
+  return {
+    sky: '#1e1b4b',
+    fog: 0x3b2458,
+    fogDensity: 0.014,
+    amb: 0xc084fc,
+    groundAmb: 0x0f172a,
+    ambInt: 1.05,
+    sun: 0xffb570,
+    sunInt: 1.75,
+    exposure: 1.06,
+  };
+}
+
+function getDayFloorColor(baseColor: number | undefined): number {
+  if (baseColor === undefined) return 0xd4e6f0;
+  const c = new THREE.Color(baseColor);
+  const hsl = { h: 0, s: 0, l: 0 };
+  c.getHSL(hsl);
+  c.setHSL(hsl.h, Math.min(hsl.s, 0.42), Math.max(hsl.l, 0.68));
+  return c.getHex();
 }
 
 export function createJobWorldKit(ctx: MiniGameContext, config: JobWorldConfig): JobWorldKit {
@@ -83,13 +122,17 @@ export function createJobWorldKit(ctx: MiniGameContext, config: JobWorldConfig):
   const moveSpeed = config.playerSpeed ?? 10.5;
   const timed = config.durationSec > 0;
 
+  const timeOfDay = ctx.state.getState().timeOfDay;
+  const isDay = timeOfDay === 'day';
+  const pal = getSkyPalette(timeOfDay);
+
   const root = document.createElement('div');
   root.className = 'jg-root';
   root.style.setProperty('--jg-accent', accent);
 
   const styleEl = document.createElement('style');
   styleEl.textContent = `
-    .jg-root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; color: #f8fafc; user-select: none; background: #070b18; }
+    .jg-root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; color: #f8fafc; user-select: none; background: ${pal.sky}; }
     .jg-canvas-wrap { position: absolute; inset: 0; }
     .jg-hud { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; z-index: 4; }
     .jg-pill { background: rgba(10, 16, 34, 0.72); backdrop-filter: blur(10px); border: 1px solid rgba(148,163,184,0.28); border-radius: 12px; padding: 6px 12px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.35); }
@@ -154,10 +197,9 @@ export function createJobWorldKit(ctx: MiniGameContext, config: JobWorldConfig):
   ctx.container.appendChild(root);
 
   // Three.js Setup
-  const pal = getSkyPalette(ctx.state.getState().timeOfDay);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(pal.sky);
-  scene.fog = new THREE.FogExp2(pal.fog, 0.014);
+  scene.fog = new THREE.FogExp2(pal.fog, pal.fogDensity);
 
   const camera = new THREE.PerspectiveCamera(52, 16 / 9, 0.3, 180);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -165,13 +207,13 @@ export function createJobWorldKit(ctx: MiniGameContext, config: JobWorldConfig):
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = pal.exposure;
   renderer.domElement.style.display = 'block';
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
   canvasWrap.appendChild(renderer.domElement);
 
-  scene.add(new THREE.HemisphereLight(pal.amb, 0x0f172a, 1.05));
+  scene.add(new THREE.HemisphereLight(pal.amb, pal.groundAmb, pal.ambInt));
   const sun = new THREE.DirectionalLight(pal.sun, pal.sunInt);
   sun.position.set(18, 28, 16);
   sun.castShadow = true;
@@ -185,9 +227,9 @@ export function createJobWorldKit(ctx: MiniGameContext, config: JobWorldConfig):
   // Floating deck platform
   const floorGeo = new THREE.BoxGeometry(halfW * 2, 1.2, halfD * 2);
   const floorMat = new THREE.MeshStandardMaterial({
-    color: config.floorColor ?? 0x162238,
-    roughness: 0.72,
-    metalness: 0.2,
+    color: isDay ? getDayFloorColor(config.floorColor) : (config.floorColor ?? 0x162238),
+    roughness: isDay ? 0.8 : 0.72,
+    metalness: isDay ? 0.08 : 0.2,
   });
   const floorMesh = new THREE.Mesh(floorGeo, floorMat);
   floorMesh.position.y = -0.6;
@@ -197,8 +239,8 @@ export function createJobWorldKit(ctx: MiniGameContext, config: JobWorldConfig):
   const grid = new THREE.GridHelper(
     Math.max(halfW, halfD) * 2,
     Math.round(Math.max(halfW, halfD)),
-    config.gridColor ?? 0x38bdf8,
-    0x1e293b,
+    isDay ? (config.gridColor ?? 0x0284c7) : (config.gridColor ?? 0x38bdf8),
+    isDay ? 0x7c97b0 : 0x1e293b,
   );
   grid.position.y = 0.02;
   scene.add(grid);
@@ -208,9 +250,9 @@ export function createJobWorldKit(ctx: MiniGameContext, config: JobWorldConfig):
     const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(spec.w, spec.h, spec.d),
       new THREE.MeshStandardMaterial({
-        color: spec.color ?? 0x334155,
+        color: spec.color ?? (isDay ? 0x94a3b8 : 0x334155),
         roughness: 0.55,
-        metalness: 0.3,
+        metalness: isDay ? 0.15 : 0.3,
       }),
     );
     mesh.position.set(spec.x, spec.h / 2, spec.z);

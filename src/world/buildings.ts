@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { BuildingDef, BuildingId } from '../types/world';
+import type { BuildingDef, BuildingId, TimeOfDay } from '../types/world';
 import {
   createBeaconBeamTexture,
   createBuildingLabelTexture,
@@ -7,6 +7,7 @@ import {
   createHoloCodeTexture,
   createRadialGlowTexture,
   createWindowFacadeTexture,
+  getWorldTonePalette,
 } from './materials';
 
 export interface BuiltLandmark {
@@ -16,6 +17,7 @@ export interface BuiltLandmark {
   interactRadius: number;
   setCleared(cleared: boolean): void;
   setHovered(hovered: boolean): void;
+  setTimeOfDay(time: TimeOfDay): void;
   update(time: number, dt: number): void;
 }
 
@@ -31,6 +33,8 @@ function createBasePad(
   accentColor: THREE.Color,
 ): {
   padGroup: THREE.Group;
+  baseMat: THREE.MeshStandardMaterial;
+  trimMat: THREE.MeshStandardMaterial;
   entryRing: THREE.Mesh;
   entryRingMat: THREE.MeshStandardMaterial;
   archMat: THREE.MeshStandardMaterial;
@@ -38,30 +42,31 @@ function createBasePad(
 } {
   const padGroup = new THREE.Group();
   const r = def.radius;
+  const initialTone = getWorldTonePalette('day');
 
   const baseMat = new THREE.MeshStandardMaterial({
-    color: 0x162436,
-    roughness: 0.48,
-    metalness: 0.55,
+    color: initialTone.padBase,
+    roughness: 0.64,
+    metalness: 0.14,
   });
   const trimMat = new THREE.MeshStandardMaterial({
-    color: 0x263954,
-    roughness: 0.35,
-    metalness: 0.72,
+    color: initialTone.padTrim,
+    roughness: 0.5,
+    metalness: 0.24,
   });
   const entryRingMat = new THREE.MeshStandardMaterial({
     color: themeColor,
     emissive: themeColor,
-    emissiveIntensity: 1.4,
+    emissiveIntensity: 1.4 * initialTone.glowEmissiveScale,
     roughness: 0.25,
-    metalness: 0.4,
+    metalness: 0.35,
   });
   const archMat = new THREE.MeshStandardMaterial({
     color: accentColor,
     emissive: accentColor,
-    emissiveIntensity: 1.2,
-    roughness: 0.2,
-    metalness: 0.5,
+    emissiveIntensity: 1.2 * initialTone.glowEmissiveScale,
+    roughness: 0.22,
+    metalness: 0.4,
   });
 
   // Two-tier hexagonal plinth
@@ -126,6 +131,8 @@ function createBasePad(
 
   return {
     padGroup,
+    baseMat,
+    trimMat,
     entryRing,
     entryRingMat,
     archMat,
@@ -139,14 +146,14 @@ function buildHQTower(
   accent: THREE.Color,
 ): { model: THREE.Group; height: number; update: (t: number, dt: number) => void } {
   const model = new THREE.Group();
-  const facadeTex = createWindowFacadeTexture(def.themeColor, '#0f2036');
+  const facadeTex = createWindowFacadeTexture(def.themeColor, '#3c6896');
   const glassMat = new THREE.MeshStandardMaterial({
     map: facadeTex,
-    roughness: 0.2,
-    metalness: 0.68,
+    roughness: 0.18,
+    metalness: 0.55,
     emissiveMap: facadeTex,
     emissive: new THREE.Color('#6ee7ff'),
-    emissiveIntensity: 0.42,
+    emissiveIntensity: 0.16,
   });
   const whiteAlloy = new THREE.MeshStandardMaterial({
     color: 0xe2eef8,
@@ -265,14 +272,14 @@ function buildCodeForge(
   const model = new THREE.Group();
 
   const steelMat = new THREE.MeshStandardMaterial({
-    color: 0x243242,
-    roughness: 0.42,
-    metalness: 0.78,
+    color: 0x64748b,
+    roughness: 0.44,
+    metalness: 0.58,
   });
   const darkMetal = new THREE.MeshStandardMaterial({
-    color: 0x151e29,
-    roughness: 0.5,
-    metalness: 0.7,
+    color: 0x3f4f63,
+    roughness: 0.52,
+    metalness: 0.48,
   });
   const furnaceMat = new THREE.MeshStandardMaterial({
     color: theme,
@@ -550,9 +557,9 @@ function buildObservatory(
     metalness: 0.25,
   });
   const slateMat = new THREE.MeshStandardMaterial({
-    color: 0x1e2948,
-    roughness: 0.35,
-    metalness: 0.65,
+    color: 0x43577a,
+    roughness: 0.4,
+    metalness: 0.45,
   });
   const starGlow = new THREE.MeshStandardMaterial({
     color: theme,
@@ -707,9 +714,9 @@ function buildTrophyArena(
     metalness: 0.3,
   });
   const darkMat = new THREE.MeshStandardMaterial({
-    color: 0x251d2e,
-    roughness: 0.42,
-    metalness: 0.65,
+    color: 0x4a3d5a,
+    roughness: 0.48,
+    metalness: 0.45,
   });
   const goldMat = new THREE.MeshStandardMaterial({
     color: theme,
@@ -849,9 +856,9 @@ function buildSignalRelay(
     metalness: 0.55,
   });
   const darkMat = new THREE.MeshStandardMaterial({
-    color: 0x162630,
-    roughness: 0.42,
-    metalness: 0.75,
+    color: 0x3f5866,
+    roughness: 0.46,
+    metalness: 0.52,
   });
   const emeraldGlow = new THREE.MeshStandardMaterial({
     color: theme,
@@ -996,8 +1003,11 @@ export function createBuildingLandmark(def: BuildingDef): BuiltLandmark {
   const clearedGold = new THREE.Color('#ffd166');
   const clearedEmerald = new THREE.Color('#34d399');
 
-  const { padGroup, entryRingMat, archMat } = createBasePad(def, theme, accent);
+  const { padGroup, baseMat, trimMat, entryRingMat, archMat } = createBasePad(def, theme, accent);
   group.add(padGroup);
+
+  const initialTone = getWorldTonePalette('day');
+  let activeTime: TimeOfDay = 'day';
 
   // Pick unique architectural landmark builder
   let built: { model: THREE.Group; height: number; update: (t: number, dt: number) => void };
@@ -1029,7 +1039,7 @@ export function createBuildingLandmark(def: BuildingDef): BuiltLandmark {
     map: beamTex,
     color: theme,
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.34 * initialTone.beamOpacityScale,
     side: THREE.DoubleSide,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -1053,7 +1063,7 @@ export function createBuildingLandmark(def: BuildingDef): BuiltLandmark {
       map: glowTex,
       color: theme,
       transparent: true,
-      opacity: 0.32,
+      opacity: 0.32 * initialTone.haloOpacityScale,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     }),
@@ -1107,7 +1117,7 @@ export function createBuildingLandmark(def: BuildingDef): BuiltLandmark {
   clearedGroup.add(checkSprite);
 
   // Local point light tinting nearby plaza floor subtly
-  const pointLight = new THREE.PointLight(theme, 26, 22, 1.5);
+  const pointLight = new THREE.PointLight(theme, 26 * initialTone.pointLightScale, 22, 1.5);
   pointLight.position.set(0, 6.5, def.radius * 0.4);
   group.add(pointLight);
 
@@ -1127,9 +1137,10 @@ export function createBuildingLandmark(def: BuildingDef): BuiltLandmark {
     setCleared(cleared: boolean): void {
       isCleared = cleared;
       clearedGroup.visible = cleared;
+      const tone = getWorldTonePalette(activeTime);
       if (cleared) {
         beamMat.color.copy(clearedGold);
-        beamMat.opacity = 0.48;
+        beamMat.opacity = 0.48 * tone.beamOpacityScale;
         entryRingMat.color.copy(clearedEmerald);
         entryRingMat.emissive.copy(clearedGold);
         archMat.color.copy(clearedEmerald);
@@ -1138,7 +1149,7 @@ export function createBuildingLandmark(def: BuildingDef): BuiltLandmark {
         pointLight.color.copy(clearedGold);
       } else {
         beamMat.color.copy(theme);
-        beamMat.opacity = 0.34;
+        beamMat.opacity = 0.34 * tone.beamOpacityScale;
         entryRingMat.color.copy(theme);
         entryRingMat.emissive.copy(theme);
         archMat.color.copy(accent);
@@ -1152,8 +1163,27 @@ export function createBuildingLandmark(def: BuildingDef): BuiltLandmark {
       isHovered = hovered;
     },
 
+    setTimeOfDay(time: TimeOfDay): void {
+      activeTime = time;
+      const tone = getWorldTonePalette(time);
+      const isDay = time === 'day';
+
+      baseMat.color.set(tone.padBase);
+      baseMat.roughness = isDay ? 0.64 : 0.48;
+      baseMat.metalness = isDay ? 0.14 : 0.55;
+
+      trimMat.color.set(tone.padTrim);
+      trimMat.roughness = isDay ? 0.5 : 0.35;
+      trimMat.metalness = isDay ? 0.24 : 0.72;
+
+      archMat.emissiveIntensity = 1.2 * tone.glowEmissiveScale;
+      (groundHalo.material as THREE.MeshBasicMaterial).opacity = 0.32 * tone.haloOpacityScale;
+      pointLight.intensity = 26 * tone.pointLightScale;
+    },
+
     update(time: number, dt: number): void {
       built.update(time, dt);
+      const tone = getWorldTonePalette(activeTime);
 
       // Gentle hover scale bounce on label + beam boost
       const targetScale = isHovered ? 1.12 : 1.0;
@@ -1162,7 +1192,7 @@ export function createBuildingLandmark(def: BuildingDef): BuiltLandmark {
       labelSprite.scale.set(nextScaleX, nextScaleX * 0.25, 1);
       labelSprite.position.y = baseLabelY + Math.sin(time * 1.9 + def.position.x * 0.1) * 0.35;
 
-      const targetEmissive = isHovered ? 2.4 : isCleared ? 1.85 : 1.4;
+      const targetEmissive = (isHovered ? 2.4 : isCleared ? 1.85 : 1.4) * tone.glowEmissiveScale;
       entryRingMat.emissiveIntensity = THREE.MathUtils.lerp(
         entryRingMat.emissiveIntensity,
         targetEmissive,
@@ -1170,7 +1200,7 @@ export function createBuildingLandmark(def: BuildingDef): BuiltLandmark {
       );
       beamMat.opacity = THREE.MathUtils.lerp(
         beamMat.opacity,
-        isHovered ? 0.62 : isCleared ? 0.45 : 0.3,
+        (isHovered ? 0.62 : isCleared ? 0.45 : 0.3) * tone.beamOpacityScale,
         Math.min(1, dt * 8),
       );
 

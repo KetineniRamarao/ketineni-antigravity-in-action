@@ -32,7 +32,14 @@ export interface WorldSceneOptions {
   buildings: readonly BuildingDef[];
   sound: SoundAPI;
   callbacks: WorldCallbacks;
+  initialTimeOfDay?: TimeOfDay;
 }
+
+const EXPOSURE_BY_TIME: Record<TimeOfDay, number> = {
+  day: 1.12,
+  dusk: 1.06,
+  night: 1.04,
+};
 
 const GRAVITY = 28;
 const JUMP_SPEED = 12.2;
@@ -56,7 +63,7 @@ function findAncestorData<T>(
 }
 
 export function createWorldScene(options: WorldSceneOptions): WorldAPI {
-  const { profile, buildings, sound, callbacks } = options;
+  const { profile, buildings, sound, callbacks, initialTimeOfDay = 'day' } = options;
 
   const scene = new THREE.Scene();
 
@@ -70,7 +77,7 @@ export function createWorldScene(options: WorldSceneOptions): WorldAPI {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = EXPOSURE_BY_TIME[initialTimeOfDay];
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.style.display = 'block';
   renderer.domElement.style.width = '100%';
@@ -103,6 +110,23 @@ export function createWorldScene(options: WorldSceneOptions): WorldAPI {
     landmarks.set(def.id, lm);
     buildingMeshes.push(lm.group);
   }
+
+  let targetExposure = EXPOSURE_BY_TIME[initialTimeOfDay];
+
+  function applyTimeOfDayToSubsystems(time: TimeOfDay, immediate: boolean): void {
+    targetExposure = EXPOSURE_BY_TIME[time];
+    if (immediate) {
+      renderer.toneMappingExposure = targetExposure;
+    }
+    environment.setTimeOfDay(time, immediate);
+    careerDistrict.setTimeOfDay(time);
+    for (const lm of landmarks.values()) {
+      lm.setTimeOfDay(time);
+    }
+  }
+
+  // Apply initial time-of-day immediately before first frame (zero dark flash!)
+  applyTimeOfDayToSubsystems(initialTimeOfDay, true);
 
   // Player physics & state
   const playerPos = new THREE.Vector3(0, 0, 10.5); // Start on southern rim of plaza facing HQ Tower & north promenade
@@ -592,6 +616,11 @@ export function createWorldScene(options: WorldSceneOptions): WorldAPI {
     // Update avatar visuals, landmarks, sky/environment, and particles
     const speed = Math.hypot(playerVel.x, playerVel.z);
     avatar.update(dt, elapsed, speed, WALK_SPEED, isGrounded, isDashing && hasMove, lastTurnRate);
+    renderer.toneMappingExposure = THREE.MathUtils.lerp(
+      renderer.toneMappingExposure,
+      targetExposure,
+      Math.min(1, dt * 3.0),
+    );
     environment.update(elapsed, dt);
     effects.update(dt);
     for (const lm of landmarks.values()) {
@@ -712,7 +741,7 @@ export function createWorldScene(options: WorldSceneOptions): WorldAPI {
     },
 
     setTimeOfDay(time: TimeOfDay): void {
-      environment.setTimeOfDay(time, isPaused);
+      applyTimeOfDayToSubsystems(time, isPaused);
       if (isPaused) renderFrame();
     },
 
@@ -848,6 +877,7 @@ export function createWorldScene(options: WorldSceneOptions): WorldAPI {
       careerDistrict.dispose();
       activities.dispose();
       effects.dispose();
+      environment.dispose();
       disposeObject3D(scene);
       renderer.dispose();
       renderer.forceContextLoss();

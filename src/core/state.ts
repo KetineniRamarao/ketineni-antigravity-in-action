@@ -28,6 +28,7 @@ const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 interface PersistedData {
   muted?: boolean;
   timeOfDay?: TimeOfDay;
+  daylightDefaultApplied?: boolean;
   progress?: Partial<Record<BuildingId, Partial<BuildingProgress>>>;
   jobCleared?: Record<number, boolean>;
   masterClearedShown?: boolean;
@@ -80,6 +81,12 @@ function loadPersisted(): PersistedData {
     if (parsed.timeOfDay === 'day' || parsed.timeOfDay === 'dusk' || parsed.timeOfDay === 'night') {
       result.timeOfDay = parsed.timeOfDay;
     }
+    if (
+      Object.prototype.hasOwnProperty.call(parsed, 'daylightDefaultApplied') &&
+      typeof parsed.daylightDefaultApplied === 'boolean'
+    ) {
+      result.daylightDefaultApplied = parsed.daylightDefaultApplied;
+    }
     if (typeof parsed.masterClearedShown === 'boolean') {
       result.masterClearedShown = parsed.masterClearedShown;
     }
@@ -131,6 +138,7 @@ function savePersisted(state: AppState): void {
     const payload: PersistedData = {
       muted: state.muted,
       timeOfDay: state.timeOfDay,
+      daylightDefaultApplied: true,
       progress: state.progress,
       jobCleared: state.jobCleared,
       masterClearedShown: state.masterClearedShown,
@@ -187,10 +195,14 @@ export function createAppState(): AppStateAPI {
     }
   }
 
-  const validTime =
-    persisted.timeOfDay === 'day' || persisted.timeOfDay === 'dusk' || persisted.timeOfDay === 'night'
+  const hasMigratedDaylight = persisted.daylightDefaultApplied === true;
+  const validTime: TimeOfDay =
+    hasMigratedDaylight &&
+    (persisted.timeOfDay === 'day' ||
+      persisted.timeOfDay === 'dusk' ||
+      persisted.timeOfDay === 'night')
       ? persisted.timeOfDay
-      : 'dusk';
+      : 'day';
 
   let state: AppState = {
     mode: 'title',

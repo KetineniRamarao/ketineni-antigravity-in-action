@@ -1,9 +1,102 @@
 import * as THREE from 'three';
+import type { TimeOfDay } from '../types/world';
 
 /**
  * Procedural canvas texture & disposal helpers.
  * Zero external asset requests — everything is synthesized cleanly in memory.
  */
+
+export interface WorldTonePalette {
+  plazaDeck: string;
+  plazaInnerPad: string;
+  walkwayStone: string;
+  curbPost: string;
+  undersideRock: string;
+  miniIslandTop: string;
+  miniIslandRock: string;
+  lanternPost: string;
+  padBase: string;
+  padTrim: string;
+  promenadeBridge: string;
+  promenadeKeel: string;
+  promenadePlinth: string;
+  promenadeRibbon: string;
+  promenadeRibbonEmissive: string;
+  glowEmissiveScale: number;
+  beamOpacityScale: number;
+  haloOpacityScale: number;
+  pointLightScale: number;
+}
+
+export function getWorldTonePalette(time: TimeOfDay): WorldTonePalette {
+  if (time === 'day') {
+    return {
+      plazaDeck: '#eae5da',
+      plazaInnerPad: '#d5e0ea',
+      walkwayStone: '#dfe5ec',
+      curbPost: '#dce4ec',
+      undersideRock: '#9c8468',
+      miniIslandTop: '#56b96c',
+      miniIslandRock: '#9b8367',
+      lanternPost: '#4b5b6b',
+      padBase: '#dce4ee',
+      padTrim: '#c5d1df',
+      promenadeBridge: '#dfe7ef',
+      promenadeKeel: '#9a8a77',
+      promenadePlinth: '#e4eaf1',
+      promenadeRibbon: '#bae6fd',
+      promenadeRibbonEmissive: '#38bdf8',
+      glowEmissiveScale: 0.22,
+      beamOpacityScale: 0.36,
+      haloOpacityScale: 0.42,
+      pointLightScale: 0.28,
+    };
+  }
+  if (time === 'dusk') {
+    return {
+      plazaDeck: '#27314a',
+      plazaInnerPad: '#333f5e',
+      walkwayStone: '#2c3852',
+      curbPost: '#3f4962',
+      undersideRock: '#3a2d46',
+      miniIslandTop: '#2a7c6f',
+      miniIslandRock: '#3c304a',
+      lanternPost: '#353e56',
+      padBase: '#233047',
+      padTrim: '#32425e',
+      promenadeBridge: '#25334c',
+      promenadeKeel: '#2a283f',
+      promenadePlinth: '#293750',
+      promenadeRibbon: '#183757',
+      promenadeRibbonEmissive: '#0284c7',
+      glowEmissiveScale: 0.9,
+      beamOpacityScale: 0.9,
+      haloOpacityScale: 0.9,
+      pointLightScale: 0.9,
+    };
+  }
+  return {
+    plazaDeck: '#1a2c44',
+    plazaInnerPad: '#263a59',
+    walkwayStone: '#20344d',
+    curbPost: '#334155',
+    undersideRock: '#192538',
+    miniIslandTop: '#22786d',
+    miniIslandRock: '#24344d',
+    lanternPost: '#293b55',
+    padBase: '#162436',
+    padTrim: '#263954',
+    promenadeBridge: '#1a2e46',
+    promenadeKeel: '#0f1c2e',
+    promenadePlinth: '#1e2e45',
+    promenadeRibbon: '#0f2b46',
+    promenadeRibbonEmissive: '#0284c7',
+    glowEmissiveScale: 1.0,
+    beamOpacityScale: 1.0,
+    haloOpacityScale: 1.0,
+    pointLightScale: 1.05,
+  };
+}
 
 export function createRadialGlowTexture(
   innerColor: string,
@@ -30,58 +123,183 @@ export function createRadialGlowTexture(
   return tex;
 }
 
-export function createIslandGroundTexture(size = 512): THREE.CanvasTexture {
+export function createIslandGroundTexture(
+  size = 512,
+  theme: TimeOfDay = 'day',
+): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    // Stylized sci-fi meadow-slate base
-    ctx.fillStyle = '#1d3448';
-    ctx.fillRect(0, 0, size, size);
+    if (theme === 'day') {
+      // Sunlit lush meadow-park turf — bright, warm, cheerful Nintendo/Indie feel
+      ctx.fillStyle = '#5eb86c';
+      ctx.fillRect(0, 0, size, size);
 
-    // Subtle soft radial variation
-    const grad = ctx.createRadialGradient(
-      size / 2,
-      size / 2,
-      size * 0.05,
-      size / 2,
-      size / 2,
-      size * 0.52,
-    );
-    grad.addColorStop(0, 'rgba(72, 165, 200, 0.28)');
-    grad.addColorStop(0.45, 'rgba(42, 118, 128, 0.22)');
-    grad.addColorStop(1, 'rgba(20, 42, 64, 0.0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
+      // Soft rolling sunlit meadow patches
+      const centerGrad = ctx.createRadialGradient(
+        size * 0.5,
+        size * 0.5,
+        size * 0.04,
+        size * 0.5,
+        size * 0.5,
+        size * 0.56,
+      );
+      centerGrad.addColorStop(0, 'rgba(148, 224, 126, 0.52)');
+      centerGrad.addColorStop(0.55, 'rgba(98, 196, 114, 0.25)');
+      centerGrad.addColorStop(1, 'rgba(72, 166, 94, 0.22)');
+      ctx.fillStyle = centerGrad;
+      ctx.fillRect(0, 0, size, size);
 
-    // Subtle hexagonal/grid tech lines
-    ctx.strokeStyle = 'rgba(130, 225, 255, 0.12)';
-    ctx.lineWidth = 1.5;
-    const step = 32;
-    for (let x = 0; x <= size; x += step) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, size);
-      ctx.stroke();
-    }
-    for (let y = 0; y <= size; y += step) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(size, y);
-      ctx.stroke();
-    }
+      // Warm dappled lawn patches for organic depth (tile-friendly positions)
+      const patchCoords = [
+        [0.18, 0.24, 0.16, 'rgba(136, 214, 118, 0.34)'],
+        [0.78, 0.22, 0.15, 'rgba(75, 168, 98, 0.28)'],
+        [0.32, 0.76, 0.18, 'rgba(162, 232, 134, 0.3)'],
+        [0.82, 0.74, 0.16, 'rgba(79, 174, 100, 0.26)'],
+        [0.54, 0.16, 0.14, 'rgba(128, 210, 120, 0.26)'],
+      ] as const;
+      for (const [px, py, pr, col] of patchCoords) {
+        const g = ctx.createRadialGradient(
+          px * size,
+          py * size,
+          0,
+          px * size,
+          py * size,
+          pr * size,
+        );
+        g.addColorStop(0, col);
+        g.addColorStop(1, 'rgba(94, 184, 108, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, size, size);
+      }
 
-    // Soft organic speckles for stylized terrain feel
-    for (let i = 0; i < 420; i++) {
-      const rx = ((i * 73) % 997) / 997;
-      const ry = ((i * 191) % 991) / 991;
-      const r = 1.5 + (i % 4) * 1.1;
-      ctx.fillStyle =
-        i % 3 === 0 ? 'rgba(92, 214, 184, 0.12)' : 'rgba(165, 225, 255, 0.08)';
-      ctx.beginPath();
-      ctx.arc(rx * size, ry * size, r, 0, Math.PI * 2);
-      ctx.fill();
+      // Subtle sunlit park lawn mowing / paver grid accents
+      ctx.strokeStyle = 'rgba(255, 252, 232, 0.16)';
+      ctx.lineWidth = 1.4;
+      const step = 64;
+      for (let x = 0; x <= size; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, size);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= size; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(size, y);
+        ctx.stroke();
+      }
+
+      // Crisp subtle grass tufts & tiny sunlit wildflower/clover dots
+      for (let i = 0; i < 480; i++) {
+        const rx = ((i * 73) % 997) / 997;
+        const ry = ((i * 191) % 991) / 991;
+        const r = 1.4 + (i % 4) * 0.9;
+        if (i % 19 === 0) {
+          ctx.fillStyle = 'rgba(255, 245, 178, 0.48)'; // tiny buttercup speckle
+        } else if (i % 11 === 0) {
+          ctx.fillStyle = 'rgba(240, 255, 244, 0.34)'; // soft daisy hint
+        } else if (i % 3 === 0) {
+          ctx.fillStyle = 'rgba(56, 138, 76, 0.24)'; // deeper grass blade shade
+        } else {
+          ctx.fillStyle = 'rgba(164, 232, 146, 0.26)'; // sunlit blade tip
+        }
+        ctx.beginPath();
+        ctx.arc(rx * size, ry * size, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (theme === 'dusk') {
+      // Rich twilight teal-slate meadow
+      ctx.fillStyle = '#253c52';
+      ctx.fillRect(0, 0, size, size);
+
+      const grad = ctx.createRadialGradient(
+        size / 2,
+        size / 2,
+        size * 0.05,
+        size / 2,
+        size / 2,
+        size * 0.52,
+      );
+      grad.addColorStop(0, 'rgba(116, 146, 184, 0.26)');
+      grad.addColorStop(0.48, 'rgba(62, 118, 128, 0.22)');
+      grad.addColorStop(1, 'rgba(28, 42, 68, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      ctx.strokeStyle = 'rgba(216, 198, 255, 0.12)';
+      ctx.lineWidth = 1.5;
+      const step = 32;
+      for (let x = 0; x <= size; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, size);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= size; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(size, y);
+        ctx.stroke();
+      }
+
+      for (let i = 0; i < 420; i++) {
+        const rx = ((i * 73) % 997) / 997;
+        const ry = ((i * 191) % 991) / 991;
+        const r = 1.5 + (i % 4) * 1.1;
+        ctx.fillStyle =
+          i % 3 === 0 ? 'rgba(118, 214, 186, 0.12)' : 'rgba(244, 198, 218, 0.08)';
+        ctx.beginPath();
+        ctx.arc(rx * size, ry * size, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // Rich deep slate-blue tech meadow for Night
+      ctx.fillStyle = '#1b3146';
+      ctx.fillRect(0, 0, size, size);
+
+      const grad = ctx.createRadialGradient(
+        size / 2,
+        size / 2,
+        size * 0.05,
+        size / 2,
+        size / 2,
+        size * 0.52,
+      );
+      grad.addColorStop(0, 'rgba(72, 165, 200, 0.28)');
+      grad.addColorStop(0.45, 'rgba(42, 118, 128, 0.22)');
+      grad.addColorStop(1, 'rgba(20, 42, 64, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      ctx.strokeStyle = 'rgba(130, 225, 255, 0.12)';
+      ctx.lineWidth = 1.5;
+      const step = 32;
+      for (let x = 0; x <= size; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, size);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= size; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(size, y);
+        ctx.stroke();
+      }
+
+      for (let i = 0; i < 420; i++) {
+        const rx = ((i * 73) % 997) / 997;
+        const ry = ((i * 191) % 991) / 991;
+        const r = 1.5 + (i % 4) * 1.1;
+        ctx.fillStyle =
+          i % 3 === 0 ? 'rgba(92, 214, 184, 0.12)' : 'rgba(165, 225, 255, 0.08)';
+        ctx.beginPath();
+        ctx.arc(rx * size, ry * size, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
